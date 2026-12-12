@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>披萨小店</title>
+    <link rel="stylesheet" href="/static/style.css">
+<style>
+.guide-bubble{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#5a3a28;color:#fbefdc;padding:12px 18px;border-radius:14px;font-size:15px;display:flex;gap:14px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:1000;max-width:84%;}
+.guide-bubble button{background:#f7c948;color:#5a3a28;border:none;border-radius:10px;padding:6px 12px;font-weight:bold;cursor:pointer;flex-shrink:0;}
+.story-bubble{position:fixed;left:50%;top:72px;transform:translateX(-50%);background:#4e5f4e;color:#f5eede;padding:10px 18px;border-radius:12px;font-size:14px;z-index:1000;opacity:0;transition:opacity .3s;max-width:84%;}
+.story-bubble.show{opacity:1;}
+.guide-highlight{box-shadow:0 0 0 4px #ffdd00,0 0 14px #ffdd00 !important;animation:guidePulse .8s infinite alternate;border-radius:12px;}
+@keyframes guidePulse{from{box-shadow:0 0 0 4px #ffdd00;}to{box-shadow:0 0 0 6px #ffdd00,0 0 18px #ffdd00;}}
+
+.cutscene{position:fixed;inset:0;z-index:3000;background:rgba(16,10,6,.55);display:flex;align-items:flex-end;justify-content:center;padding-bottom:44px;animation:csIn .45s ease;}
+.cutscene::before{content:'';position:absolute;top:0;left:0;right:0;height:104px;background:linear-gradient(180deg,rgba(0,0,0,.95) 0%,rgba(0,0,0,.75) 55%,rgba(0,0,0,0) 100%);z-index:4;pointer-events:none;}
+.cutscene.hide{display:none;}
+@keyframes csIn{from{opacity:0;}to{opacity:1;}}
+.cutscene-tools{position:absolute;top:26px;right:34px;display:flex;gap:10px;z-index:6;}
+.cs-btn{background:rgba(58,37,25,.92);border:2px solid #c9925f;color:#fbefdc;font-size:13px;font-weight:bold;padding:7px 15px;border-radius:20px;cursor:pointer;font-family:inherit;letter-spacing:1px;transition:all .2s;}
+.cs-btn:hover{background:#5a3a28;transform:translateY(-1px);}
+.cs-btn.on{background:#f7c948;color:#5a3a28;border-color:#f7c948;box-shadow:0 0 12px rgba(247,201,72,.55);}
+.cutscene-hintbar{position:absolute;top:30px;left:38px;color:#e8d5b7;font-size:12px;letter-spacing:3px;opacity:.65;z-index:6;}
+
+.dlg{width:1060px;max-width:92vw;background:linear-gradient(180deg,#3a2519 0%,#291a11 100%);border:4px solid #c9925f;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;gap:24px;padding:20px 26px;position:relative;z-index:5;}
+.dlg-portrait{width:132px;height:186px;flex-shrink:0;position:relative;background:#f0dcc0;border:3px solid #5a3a28;border-radius:14px;overflow:hidden;transition:filter .3s, opacity .3s;}
+.dlg-portrait.dim{filter:grayscale(.9) brightness(.72);opacity:.75;}
+.dlg-portrait .customer-avatar{position:absolute;left:50%;bottom:2px;width:70px;height:90px;transform:translateX(-50%) scale(1.62);transform-origin:bottom center;}
+.dlg-portrait .mouth{bottom:8px;}
+.dlg-portrait .hair{height:22px;border-radius:26px 26px 4px 4px;}
+.acc.chefhat{top:-9px;left:50%;transform:translateX(-50%);width:48px;height:26px;background:#f7f3e8;border:2px solid #5a3a28;border-radius:12px 12px 4px 4px;z-index:3;}
+.acc.chefhat::after{content:'';position:absolute;left:-5px;right:-5px;bottom:-7px;height:9px;background:#f7f3e8;border:2px solid #5a3a28;border-radius:4px;}
+.brow-l{position:absolute;top:12px;left:8px;width:13px;height:4px;background:#4a3f36;border-radius:2px;transform:rotate(10deg);}
+.brow-r{position:absolute;top:12px;right:8px;width:13px;height:4px;background:#4a3f36;border-radius:2px;transform:rotate(-10deg);}
+.mustache{position:absolute;top:24px;left:50%;transform:translateX(-50%);width:26px;height:7px;background:#8f877c;border-radius:0 0 14px 14px;}
+.acc.apron{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:36px;height:26px;background:#f7f3e8;border:2px solid #5a3a28;border-bottom:none;border-radius:6px 6px 0 0;z-index:4;}
+
+.dlg-body{flex:1;display:flex;flex-direction:column;padding-top:4px;min-width:0;}
+.dlg-name{align-self:flex-start;background:#f7c948;color:#5a3a28;font-weight:bold;font-size:15px;padding:3px 16px;border-radius:8px;margin-bottom:14px;letter-spacing:1px;}
+.dlg-text{color:#f5eede;font-size:17px;line-height:1.9;min-height:70px;letter-spacing:.6px;}
+.dlg-hint{align-self:flex-end;margin-top:auto;color:#c9925f;font-size:12px;letter-spacing:1px;animation:hintBlink 1.1s infinite;}
+@keyframes hintBlink{50%{opacity:.2;}}
+</style>
+</head>
+<body>
+<div class="game-container">
+    <div class="top-bar">
+        <div class="bar-left">
+            <span class="time-info" id="gameTime">第 1 天 12:00</span>
+        </div>
+        <div class="bar-right">
+            <div class="stat-item">
+                <span class="coin-icon">💰</span>
+                <span id="coinNum">0</span>
+            </div>
+            <div class="stat-item">
+                <span>😊</span>
+                <span id="moodAvg">100%</span>
+            </div>
+            <button class="upgrade-btn" id="musicBtn">♪ 开</button>
+            <button class="upgrade-btn" id="upgradeBtn">
+                <span id="ovenName">老旧家用烤箱</span>
+                <span class="upgrade-cost">升级 200</span>
+            </button>
+        </div>
+    </div>
+
+    <div class="shop-wall">
+        <div class="lamp l1"></div>
+        <div class="lamp l2"></div>
+        <div class="lamp l3"></div>
+        <div class="shop-sign">
+            <div class="sign-title">披萨小店</div>
+            <div class="sign-sub">GOOD PIZZA · HOT PIZZA</div>
+            <div class="sign-icon">🍕</div>
+        </div>
+
+        <div class="customer-queue" id="customerQueue"></div>
+        <div class="counter-top"></div>
+    </div>
+
+    <div class="work-area">
+        <div class="topping-section">
+            <div class="tray" data-type="meat">
+                <div class="tray-inner meat"></div>
+                <div class="tray-label">肉酱</div>
+            </div>
+            <div class="tray" data-type="cheese">
+                <div class="tray-inner cheese"></div>
+                <div class="tray-label">芝士</div>
+            </div>
+            <div class="tray" data-type="sausage">
+                <div class="tray-inner sausage"></div>
+                <div class="tray-label">香肠</div>
+            </div>
+            <div class="tray" data-type="beef">
+                <div class="tray-inner beef"></div>
+                <div class="tray-label">牛肉粒</div>
+            </div>
+        </div>
+
+        <div class="board-section">
+            <div class="order-note" id="orderNote">点击顾客卡片开始制作</div>
+            <div class="pizza-board" id="pizzaBoard"></div>
+            <button class="send-oven-btn" id="sendOvenBtn" disabled>送入烤箱</button>
+        </div>
+
+        <div class="drink-machine">
+            <div class="machine-header">饮料机</div>
+            <div class="drink-buttons">
+                <div class="drink-option">
+                    <div class="drink-btn cola" data-drink="cola"></div>
+                    <span>可乐</span>
+                </div>
+                <div class="drink-option">
+                    <div class="drink-btn sprite" data-drink="sprite"></div>
+                    <span>雪碧</span>
+                </div>
+                <div class="drink-option">
+                    <div class="drink-btn fanta" data-drink="fanta"></div>
+                    <span>芬达</span>
+                </div>
+            </div>
+            <div class="machine-base"></div>
+        </div>
+
+        <div class="oven-section">
+            <div class="oven-machine">
+                <div class="oven-light" id="ovenLight"></div>
+                <div class="oven-handle"></div>
+                <div class="oven-window">
+                    <div class="oven-pizza" id="ovenPizza"></div>
+                </div>
+                <div class="oven-knob"></div>
+            </div>
+            <div class="unit-tag">烤箱</div>
+
+            <div class="pickup-box">
+                <div class="box-inner">
+                    <div class="pickup-pizza" id="pickupPizza"></div>
+                </div>
+                <button class="pack-btn" id="packBtn" disabled>打包出餐</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="coinFx"></div>
+
+<div class="cutscene hide" id="cutscene">
+    <div class="cutscene-hintbar">序章 · 老街的炉火</div>
+    <div class="cutscene-tools">
+        <button class="cs-btn" id="speedBtn">▶▶ 二倍速</button>
+        <button class="cs-btn" id="skipAllBtn">跳过全部 ⏭</button>
+    </div>
+    <div class="dlg">
+        <div class="dlg-portrait" id="dlgPortrait">
+            <div class="customer-avatar">
+                <div class="hair" style="background:#8d8a82"></div>
+                <div class="acc chefhat"></div>
+                <div class="face">
+                    <div class="brow-l"></div>
+                    <div class="brow-r"></div>
+                    <div class="eye left"></div>
+                    <div class="eye right"></div>
+                    <div class="mustache"></div>
+                    <div class="mouth mouth-normal"></div>
+                </div>
+                <div class="body" style="background:#6b7a6b"></div>
+                <div class="acc apron"></div>
+            </div>
+        </div>
+        <div class="dlg-body">
+            <div class="dlg-name" id="dlgName">老陈</div>
+            <div class="dlg-text" id="dlgText"></div>
+            <div class="dlg-hint" id="dlgHint">点击 / 空格 继续 ▼</div>
+        </div>
+    </div>
+</div>
+
+<div class="guide-bubble" id="guideBubble" style="display:none">
+    <span id="guideText"></span>
+    <button id="guideSkip">跳过引导</button>
+</div>
+<div class="story-bubble" id="storyBubble"></div>
+
+<script>
+var currentMakingId = null;
+var currentCustomerId = null;
+var selectedTopping = null;
+var gameState = null;
+
+var customerQueue = document.getElementById('customerQueue');
+var pizzaBoard = document.getElementById('pizzaBoard');
+var orderNote = document.getElementById('orderNote');
+var coinNum = document.getElementById('coinNum');
+var moodAvg = document.getElementById('moodAvg');
+var gameTime = document.getElementById('gameTime');
+var ovenName = document.getElementById('ovenName');
+var upgradeBtn = document.getElementById('upgradeBtn');
+var sendOvenBtn = document.getElementById('sendOvenBtn');
+var packBtn = document.getElementById('packBtn');
+var ovenPizza = document.getElementById('ovenPizza');
+var pickupPizza = document.getElementById('pickupPizza');
+var ovenLight = document.getElementById('ovenLight');
+var trayItems = document.querySelectorAll('.tray');
+var drinkBtns = document.querySelectorAll('.drink-btn');
+var coinFx = document.getElementById('coinFx');
+
+var TOPPING_CN = {
+    meat: '肉酱', cheese: '芝士', sausage: '香肠', beef: '牛肉粒'
+};
+var DRINK_CN = {
+    cola: '可乐', sprite: '雪碧', fanta: '芬达'
+};
+
+var GUIDE_TEXTS = [
+  '点顾客卡片，开始做第一张披萨',
+  '按订单选配料，点到面饼上',
+  '配料放好后，点「送入烤箱」',
+  '烤好后打包，再点顾客收钱'
+];
+var UPGRADE_STORY = {
+  1: '换上商用平炉烤箱，烤得更快了。',
+  2: '链式履带烤炉，一次能烤两份。',
+  3: '意式窑烤炉，披萨更香，小费也更高。'
+};
+var guideStep = 0, guided = false, lastOvenLevel = null;
+var guideBubble = document.getElementById('guideBubble');
+var guideText = document.getElementById('guideText');
+var storyBubble = document.getElementById('storyBubble');
+
+function clearHighlight(){
+  var old = document.querySelector('.guide-highlight');
+  if (old) old.classList.remove('guide-highlight');
+}
+function highlight(sel){
+  clearHighlight();
+  var el = document.querySelector(sel);
+  if (el) el.classList.add('guide-highlight');
+}
+function showGuide(){
+  if (guided) return;
+  guideText.textContent = GUIDE_TEXTS[guideStep];
+  guideBubble.style.display = 'flex';
+  if (guideStep === 0) highlight('.order-btn:not([disabled])');
+  else if (guideStep === 1) highlight('.tray');
+  else if (guideStep === 2) highlight('#sendOvenBtn');
+  else if (guideStep === 3) highlight('#packBtn');
+}
+function advanceGuide(step){
+  guideStep = step;
+  showGuide();
+}
+function finishGuide(){
+  guided = true;
+  guideStep = 4;
+  guideBubble.style.display = 'none';
+  clearHighlight();
+}
+function showStory(text){
+  if (!text) return;
+  storyBubble.textContent = text;
+  storyBubble.classList.add('show');
+  setTimeout(function(){ storyBubble.classList.remove('show'); }, 3500);
+}
+document.getElementById('guideSkip').addEventListener('click', finishGuide);
+
+function refreshState() {
+    fetch('/api/state')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            gameState = data;
+            gameTime.textContent = data.game_time;
+            renderCustomers(data.customers);
+            updateTopBar(data);
+            renderBoardPizza(data.customers);
+            updateOvenStatus(data.customers);
+            updatePickup(data.customers);
+            syncMakingId(data.customers);
+        })
+        .catch(function(err) { console.error(err); });
+}
+
+function syncMakingId(customers) {
+    if (!currentCustomerId) return;
+    for (var i = 0; i < customers.length; i++) {
+        var c = customers[i];
+        if (c.id === currentCustomerId && c.order && c.order[0]) {
+            var it = c.order[0];
+            if (it.stage === 'dough' || it.stage === 'topping') {
+                if (it.making_id) currentMakingId = it.making_id;
+            } else {
+                currentMakingId = null;
+            }
+            break;
+        }
+    }
+}
+
+function renderCustomers(customers) {
+    customerQueue.innerHTML = '';
+    for (var i = 0; i < customers.length; i++) {
+        var c = customers[i];
+        var card = document.createElement('div');
+        card.className = 'customer-card';
+        if (c.mood === 'leave') card.classList.add('leave');
+
+        var pizzaOrder = c.order.find(function(o) { return o.item_type === 'pizza'; });
+        var drinkOrder = c.order.find(function(o) { return o.item_type === 'drink'; });
+        var orderParts = [];
+        if (pizzaOrder) {
+            orderParts = pizzaOrder.toppings.map(function(t) { return TOPPING_CN[t] || t; });
+        }
+        if (drinkOrder) {
+            orderParts.push(DRINK_CN[drinkOrder.name] || drinkOrder.name);
+        }
+        var orderText = orderParts.join(' + ');
+
+        var progress = 0;
+        if (pizzaOrder) {
+            var stageMap = {none:0, dough:20, topping:50, baking:75, baked:90, packed:100};
+            progress = stageMap[pizzaOrder.stage] || 0;
+        }
+
+        var btnText = '开始制作';
+        var btnDisabled = false;
+        if (c.payable) {
+            btnText = '💰 收钱';
+        } else if (pizzaOrder && pizzaOrder.status !== 'pending') {
+            btnText = '制作中';
+            btnDisabled = true;
+        }
+
+        var mouthClass = 'mouth-' + c.mood;
+        var eyeClass = 'eye-' + c.mood;
+
+        card.innerHTML =
+            '<div class="order-card">' +
+                '<div class="cust-name">' + c.name + '</div>' +
+                '<div class="order-text">' + orderText + '</div>' +
+                '<div class="progress-bar">' +
+                    '<div class="progress-fill" style="width:' + progress + '%"></div>' +
+                '</div>' +
+                '<button class="order-btn" data-cid="' + c.id + '" ' + (btnDisabled ? 'disabled' : '') + '>' + btnText + '</button>' +
+            '</div>' +
+            '<div class="customer-avatar">' +
+                '<div class="hair" style="background:' + c.hair_color + '"></div>' +
+                (c.accessory === 'hat' ? '<div class="acc hat"></div>' : '') +
+                (c.accessory === 'bow' ? '<div class="acc bow"></div>' : '') +
+                (c.accessory === 'glasses' ? '<div class="acc glasses"></div>' : '') +
+                '<div class="face">' +
+                    '<div class="eye left ' + eyeClass + '"></div>' +
+                    '<div class="eye right ' + eyeClass + '"></div>' +
+                    '<div class="mouth ' + mouthClass + '"></div>' +
+                '</div>' +
+                '<div class="body" style="background:' + c.shirt_color + '"></div>' +
+            '</div>';
+
+        customerQueue.appendChild(card);
+    }
+
+    if (guideStep === 0 && !guided) highlight('.order-btn:not([disabled])');
+
+    var btns = document.querySelectorAll('.order-btn:not([disabled])');
+    for (var j = 0; j < btns.length; j++) {
+        btns[j].addEventListener('click', function(e) {
+            sfxSelect();
+            var cid = e.target.dataset.cid;
+            var cust = gameState.customers.find(function(x) { return x.id === cid; });
+            if (cust && cust.payable) {
+                collectMoney(cid, e.target);
+            } else {
+                startMake(cid, 0);
+            }
+        });
+    }
+}
+
+function collectMoney(cid, el) {
+    fetch('/api/act', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action:'serve', customer_id:cid})
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        if (data.reward) {
+            sfxCoin();
+            var rect = el.getBoundingClientRect();
+            var fx = document.createElement('div');
+            fx.className = 'coin-float';
+            fx.textContent = '+' + data.reward;
+            fx.style.left = rect.left + 'px';
+            fx.style.top = rect.top + 'px';
+            coinFx.appendChild(fx);
+            setTimeout(function() { fx.remove(); }, 1000);
+        }
+        orderNote.textContent = data.msg;
+        if (guideStep === 3) finishGuide();
+    });
+}
+
+function updateTopBar(data) {
+    if (lastOvenLevel !== null && data.oven_level > lastOvenLevel) showStory(UPGRADE_STORY[data.oven_level]);
+    lastOvenLevel = data.oven_level;
+    coinNum.textContent = data.coin || 0;
+    ovenName.textContent = data.oven_name || '老旧家用烤箱';
+
+    var total = 0;
+    var count = data.customers.length;
+    for (var i = 0; i < count; i++) {
+        total += Math.max(0, data.customers[i].patience);
+    }
+    moodAvg.textContent = count > 0 ? Math.round(total / count) + '%' : '100%';
+
+    if (data.next_oven_cost) {
+        upgradeBtn.querySelector('.upgrade-cost').textContent = '升级 ' + data.next_oven_cost;
+        upgradeBtn.disabled = false;
+    } else {
+        upgradeBtn.querySelector('.upgrade-cost').textContent = '已满级';
+        upgradeBtn.disabled = true;
+    }
+}
+
+function renderBoardPizza(customers) {
+    pizzaBoard.innerHTML = '';
+
+    if (!currentMakingId) {
+        pizzaBoard.classList.remove('has-dough');
+        sendOvenBtn.disabled = true;
+        return;
+    }
+
+    var item = null;
+    for (var i = 0; i < customers.length; i++) {
+        for (var j = 0; j < customers[i].order.length; j++) {
+            if (customers[i].order[j].making_id === currentMakingId) {
+                item = customers[i].order[j];
+                break;
+            }
+        }
+        if (item) break;
+    }
+
+    if (!item || item.stage === 'baking' || item.stage === 'baked' || item.stage === 'packed') {
+        currentMakingId = null;
+        pizzaBoard.classList.remove('has-dough');
+        sendOvenBtn.disabled = true;
+        return;
+    }
+
+    pizzaBoard.classList.add('has-dough');
+
+    var placed = item.placed || [];
+    for (var k = 0; k < placed.length; k++) {
+        var p = placed[k];
+        var piece = document.createElement('div');
+        piece.className = 'pz-topping pz-' + p.id;
+
+        if (p.id === 'meat' || p.id === 'cheese') {
+            var size = p.id === 'meat' ? 170 : 150;
+            piece.style.width = size + 'px';
+            piece.style.height = size + 'px';
+            piece.style.left = '50%';
+            piece.style.top = '50%';
+            piece.style.transform = 'translate(-50%, -50%)';
+        } else {
+            var sz = p.id === 'sausage' ? 18 : 12;
+            piece.style.width = sz + 'px';
+            piece.style.height = sz + 'px';
+            piece.style.left = p.x + 'px';
+            piece.style.top = p.y + 'px';
+        }
+        pizzaBoard.appendChild(piece);
+    }
+
+    sendOvenBtn.disabled = item.stage !== 'topping';
+    orderNote.textContent = item.stage === 'dough'
+        ? '选中配料，点击披萨放置'
+        : '配料加好后送入烤箱';
+}
+
+function updateOvenStatus(customers) {
+    var bakingCount = 0;
+    for (var i = 0; i < customers.length; i++) {
+        for (var j = 0; j < customers[i].order.length; j++) {
+            if (customers[i].order[j].stage === 'baking') {
+                bakingCount++;
+                break;
+            }
+        }
+    }
+
+    if (bakingCount > 0) {
+        ovenPizza.classList.add('show');
+        ovenLight.classList.add('red');
+        ovenLight.classList.remove('green');
+    } else {
+        ovenPizza.classList.remove('show');
+        ovenLight.classList.remove('red');
+        ovenLight.classList.add('green');
+    }
+}
+
+var lastBakedCount = 0;
+function updatePickup(customers) {
+    var bakedCount = 0;
+    for (var i = 0; i < customers.length; i++) {
+        for (var j = 0; j < customers[i].order.length; j++) {
+            if (customers[i].order[j].stage === 'baked') {
+                bakedCount++;
+            }
+        }
+    }
+    if (bakedCount > lastBakedCount) sfxDing();
+    lastBakedCount = bakedCount;
+    var hasBaked = bakedCount > 0;
+
+    if (hasBaked) {
+        pickupPizza.classList.add('show');
+        packBtn.disabled = false;
+    } else {
+        pickupPizza.classList.remove('show');
+        packBtn.disabled = true;
+    }
+}
+
+function startMake(cid, idx) {
+    if (gameState && gameState.board_busy) {
+        orderNote.textContent = '案板上还有披萨，先送烤箱';
+        return;
+    }
+    currentCustomerId = cid;
+    fetch('/api/start_make', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({customer_id: cid, item_index: idx})
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        orderNote.textContent = data.msg;
+        if (data.making_id) {
+            currentMakingId = data.making_id;
+            sfxSelect();
+            if (guideStep === 0) advanceGuide(1);
+        }
+        refreshState();
+    });
+}
+
+for (var i = 0; i < trayItems.length; i++) {
+    trayItems[i].addEventListener('click', function() {
+        if (!currentMakingId) {
+            orderNote.textContent = '先点击顾客开始制作';
+            return;
+        }
+        sfxSelect();
+        var type = this.dataset.type;
+        selectedTopping = type;
+        for (var j = 0; j < trayItems.length; j++) {
+            trayItems[j].classList.remove('active');
+        }
+        this.classList.add('active');
+        orderNote.textContent = '点击披萨面饼放置配料';
+    });
+}
+
+pizzaBoard.addEventListener('click', function(e) {
+    if (!selectedTopping || !currentMakingId) return;
+
+    var rect = pizzaBoard.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+
+    var isFull = selectedTopping === 'meat' || selectedTopping === 'cheese';
+    var sendX = x;
+    var sendY = y;
+    if (isFull) {
+        sendX = rect.width / 2;
+        sendY = rect.height / 2;
+    }
+
+    fetch('/api/act', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            action: 'topping',
+            making_id: currentMakingId,
+            target: selectedTopping,
+            x: sendX,
+            y: sendY
+        })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        orderNote.textContent = data.msg;
+        sfxPut();
+        if (guideStep === 1) advanceGuide(2);
+        refreshState();
+        if (selectedTopping === 'meat' || selectedTopping === 'cheese') {
+            selectedTopping = null;
+            for (var j = 0; j < trayItems.length; j++) {
+                trayItems[j].classList.remove('active');
+            }
+        }
+    });
+});
+
+sendOvenBtn.addEventListener('click', function() {
+    if (!currentMakingId) return;
+    fetch('/api/act', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action:'bake', making_id: currentMakingId})
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        orderNote.textContent = data.msg;
+        sfxOvenIn();
+        if (guideStep === 2) advanceGuide(3);
+        currentMakingId = null;
+        selectedTopping = null;
+        for (var j = 0; j < trayItems.length; j++) {
+            trayItems[j].classList.remove('active');
+        }
+        refreshState();
+    });
+});
+
+packBtn.addEventListener('click', function() {
+    fetch('/api/act', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action:'pack'})
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+        orderNote.textContent = data.msg;
+        sfxPack();
+        refreshState();
+    });
+});
+
+for (var i = 0; i < drinkBtns.length; i++) {
+    drinkBtns[i].addEventListener('click', function() {
+        var drink = this.dataset.drink;
+        fetch('/api/act', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action:'brew', target: drink})
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) { orderNote.textContent = data.msg; sfxSelect(); });
+    });
+}
+
+upgradeBtn.addEventListener('click', function() {
+    fetch('/api/upgrade_oven', { method: 'POST' })
+        .then(function(res) { return res.json(); })
+        .then(function(data) { orderNote.textContent = data.msg; if (data.msg.indexOf('升级成功') >= 0) sfxUpgrade(); });
+});
+
+
+var NOTE8={
+  C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196.00,A3:220.00,B3:246.94,
+  C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392.00,A4:440.00,B4:493.88,
+  C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880.00
+};
+var ac8=null, musicBus=null, musicOn=true, musicStarted=false,
+    musicBase=0, musicIdx=0, beat=0.19;
+var MEL8=["C5",0,"E5","G5","E5",0,"G5","A5",
+  "G5","E5","C5",0,"D5","F5","A5","F5",
+  "G5","D5","B4","D5","C5",0,"E5","G5",
+  "E5",0,"A5","G5","E5","C5",0,0];
+var BASS8=["C3","A3","F3","G3","C3","A3","F3","G3"];
+
+function audioInit8(){
+  if(ac8) return;
+  var C=window.AudioContext||window.webkitAudioContext;
+  if(!C) return;
+  ac8=new C();
+  musicBus=ac8.createGain();
+  musicBus.gain.value=musicOn?0.2:0;
+  musicBus.connect(ac8.destination);
+}
+function tone8(freq,dur,type,vol,when){
+  if(!ac8) return;
+  var o=ac8.createOscillator(), g=ac8.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,when);
+  g.gain.linearRampToValueAtTime(vol,when+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0008,when+Math.max(0.05,dur));
+  o.connect(g); g.connect(musicBus);
+  o.start(when); o.stop(when+dur+0.05);
+}
+function musicLoop8(){
+  if(!ac8) return;
+  var ahead=0.35, now=ac8.currentTime;
+  var next=musicBase+musicIdx*beat;
+  while(next<now+ahead){
+    var m=MEL8[musicIdx];
+    if(m) tone8(NOTE8[m], beat*0.92, "square", 0.16, musicBase+musicIdx*beat);
+    if(musicIdx%4===0){
+      var bi=Math.floor(musicIdx/4)%BASS8.length;
+      tone8(NOTE8[BASS8[bi]], beat*3.6, "triangle", 0.22, musicBase+musicIdx*beat);
+    }
+    musicIdx++;
+    if(musicIdx>=MEL8.length){ musicIdx=0; musicBase=now+0.08; }
+    next=musicBase+musicIdx*beat;
+  }
+  setTimeout(musicLoop8, 80);
+}
+function startMusic8(){
+  audioInit8();
+  if(!ac8) return;
+  if(ac8.state==="suspended") ac8.resume();
+  if(!musicStarted){
+    musicStarted=true;
+    musicBase=ac8.currentTime+0.08;
+    musicLoop8();
+  }
+}
+document.addEventListener('pointerdown', startMusic8);
+document.getElementById('musicBtn').addEventListener('click', function(){
+  musicOn=!musicOn;
+  this.textContent=musicOn?"♪ 开":"♪ 关";
+  if(musicBus) musicBus.gain.value=musicOn?0.2:0;
+  if(musicOn) startMusic8();
+});
+
+function ensureAudio8(){
+  audioInit8();
+  if(ac8 && ac8.state==="suspended") ac8.resume();
+  return !!ac8;
+}
+function sfxTone(freq,dur,type,vol,delay,slide){
+  if(!ensureAudio8()) return;
+  var when=ac8.currentTime+(delay||0);
+  var o=ac8.createOscillator(), g=ac8.createGain();
+  o.type=type;
+  o.frequency.setValueAtTime(freq,when);
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide,when+dur);
+  g.gain.setValueAtTime(0.0001,when);
+  g.gain.linearRampToValueAtTime(vol,when+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0008,when+dur);
+  o.connect(g); g.connect(ac8.destination);
+  o.start(when); o.stop(when+dur+0.05);
+}
+function sfxSelect(){ sfxTone(660,0.06,"square",0.13); }
+function sfxPut(){ sfxTone(440,0.07,"square",0.14,0,660); }
+function sfxOvenIn(){ sfxTone(220,0.16,"sawtooth",0.15,0,120); }
+function sfxDing(){ sfxTone(1320,0.22,"square",0.14); sfxTone(1760,0.2,"square",0.09,0.02); }
+function sfxPack(){ sfxTone(520,0.07,"square",0.14); sfxTone(660,0.08,"square",0.14,0.07); }
+function sfxCoin(){ sfxTone(988,0.07,"square",0.15); sfxTone(1319,0.09,"square",0.15,0.07); }
+function sfxUpgrade(){
+  [523,659,784,1047].forEach(function(f,i){ sfxTone(f,0.09,"square",0.15,i*0.08); });
+}
+function sfxBlip(){ sfxTone(880,0.03,"square",0.05); }
+
+
+var STORY = [
+  { who: 'narration', name: '旁白', text: '城南老街的尽头，有一家叫「披萨小店」的门脸。招牌歪着，玻璃上还贴着三年前的菜单。' },
+  { who: 'chen', name: '老陈', text: '你就是新来的？围裙在门后，帽子自己戴好。' },
+  { who: 'chen', name: '老陈', text: '这家店是我爹留下的。上个月差点关门，现在只剩下你和我。' },
+  { who: 'chen', name: '老陈', text: '规矩只有一条——客人进门，就得吃上热的。等急了，人就走了，钱也跟着走。' },
+  { who: 'chen', name: '老陈', text: '点单、铺料、进炉、打包、收钱。五步走完，一单才算结清。' },
+  { who: 'chen', name: '老陈', text: '攒够了钱，我们换台像样的烤箱。……别愣着了，开门做生意吧。' }
+];
+
+var cutscene = document.getElementById('cutscene');
+var dlgPortrait = document.getElementById('dlgPortrait');
+var dlgName = document.getElementById('dlgName');
+var dlgText = document.getElementById('dlgText');
+var dlgHint = document.getElementById('dlgHint');
+var speedBtn = document.getElementById('speedBtn');
+var skipAllBtn = document.getElementById('skipAllBtn');
+
+var storyIdx = 0;
+var storySpeed = 1;
+var storyTimer = null;
+var storyTyping = false;
+var storyFull = '';
+var storyCursor = 0;
+
+function playLine(){
+  var line = STORY[storyIdx];
+  dlgName.textContent = line.name;
+  dlgPortrait.classList.toggle('dim', line.who !== 'chen');
+  storyFull = line.text;
+  storyCursor = 0;
+  dlgText.textContent = '';
+  dlgHint.style.visibility = 'hidden';
+  storyTyping = true;
+  clearInterval(storyTimer);
+  var acc = 0;
+  storyTimer = setInterval(function(){
+    acc += storySpeed * 0.75;
+    while (acc >= 1 && storyCursor < storyFull.length) {
+      storyCursor++;
+      acc -= 1;
+    }
+    dlgText.textContent = storyFull.slice(0, storyCursor);
+    if (storyCursor >= storyFull.length) {
+      clearInterval(storyTimer);
+      storyTyping = false;
+      dlgHint.style.visibility = 'visible';
+    }
+  }, 26);
+}
+
+function finishLine(){
+  clearInterval(storyTimer);
+  storyCursor = storyFull.length;
+  dlgText.textContent = storyFull;
+  storyTyping = false;
+  dlgHint.style.visibility = 'visible';
+}
+
+function advanceStory(){
+  if (!storyTyping) sfxBlip();
+  if (storyTyping) {
+    finishLine();
+    return;
+  }
+  storyIdx++;
+  if (storyIdx >= STORY.length) {
+    endCutscene();
+    return;
+  }
+  playLine();
+}
+
+function startCutscene(){
+  storyIdx = 0;
+  cutscene.classList.remove('hide');
+  guideBubble.style.display = 'none';
+  playLine();
+}
+
+function endCutscene(){
+  clearInterval(storyTimer);
+  storyTyping = false;
+  cutscene.classList.add('hide');
+  document.removeEventListener('keydown', onStoryKey);
+  cutscene.removeEventListener('click', advanceStory);
+  refreshState();
+  if (!guided) showGuide();
+}
+
+function onStoryKey(e){
+  if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') {
+    e.preventDefault();
+    if (!cutscene.classList.contains('hide')) advanceStory();
+  }
+}
+
+cutscene.addEventListener('click', advanceStory);
+document.addEventListener('keydown', onStoryKey);
+
+speedBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  storySpeed = storySpeed === 1 ? 2 : 1;
+  speedBtn.classList.toggle('on', storySpeed === 2);
+  speedBtn.textContent = storySpeed === 2 ? '▶▶ 二倍速 开' : '▶▶ 二倍速';
+});
+
+skipAllBtn.addEventListener('click', function(e){
+  e.stopPropagation();
+  endCutscene();
+});
+
+setInterval(refreshState, 500);
+refreshState();
+startCutscene();
+</script>
+</body>
+</html>
